@@ -1,0 +1,66 @@
+<div class="app-shell">
+  <header class="hero">
+    <h1>Bike geometry calculator</h1>
+  </header>
+
+  <main class="layout" role="main">
+    <section class="panel form-panel">
+      <h2>Input parameters</h2>
+      <form [formGroup]="form" class="form-grid" autocomplete="off">
+        <ng-container *ngFor="let group of inputGroups">
+          <fieldset class="form-group">
+            <legend>{{ group.label }}</legend>
+            <div class="field-grid">
+              <label class="field" *ngFor="let control of group.controls">
+                <span class="field-label">{{ control.label }}</span>
+                <span class="input-wrapper">
+                  <input
+                    type="number"
+                    [formControlName]="control.key"
+                    [attr.step]="control.step ?? 1"
+                    [attr.min]="control.min"
+                    [attr.max]="control.max"
+                  />
+                  <span class="unit" *ngIf="control.unit">{{ control.unit }}</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </ng-container>
+      </form>
+    </section>
+
+    <section class="panel results-panel">
+      <h2>Derived measurements</h2>
+      <p class="results-hint">
+        Measurements update instantly whenever an input changes. Use them to compare frames or to document a bike fit.
+      </p>
+      <div class="diagram-card">
+        <div class="diagram-header">
+          <h3>Frame diagram</h3>
+          <p>The drawing uses svg.js to project the calculated coordinates into a consistent side profile.</p>
+        </div>
+        <div
+          #diagramContainer
+          class="diagram-canvas"
+          role="img"
+          aria-label="Rendered bicycle side profile derived from the current measurements"
+        ></div>
+      </div>
+      <div class="results-groups">
+        <article class="measurement-group" *ngFor="let group of measurementGroups">
+          <h3>{{ group.label }}</h3>
+          <table>
+            <tbody>
+              <tr *ngFor="let metric of group.metrics">
+                <th scope="row">{{ metric.label }}</th>
+                <td class="value">{{ formatMeasurement(geometry[metric.key], metric.fractionDigits ?? 0) }}</td>
+                <td class="unit" *ngIf="metric.unit">{{ metric.unit }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
