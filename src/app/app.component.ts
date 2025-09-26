@@ -2,13 +2,18 @@ import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { BikeGeometry, BikeGeometryService } from './services/bike-geometry.service';
-import { Circle, Line, Svg, SVG } from '@svgdotjs/svg.js';
+import {
+  BikeGeometry,
+  BikeGeometryService,
+  EditableGeometryKey,
+  GEOMETRY_LIMITS
+} from './services/bike-geometry.service';
 
 type NumericGeometryKey = Exclude<keyof BikeGeometry, 'name'>;
+import { Circle, Line, Svg, SVG } from '@svgdotjs/svg.js';
 
 type InputControl = {
-  key: NumericGeometryKey;
+  key: EditableGeometryKey;
   label: string;
   unit?: string;
   step?: number;
@@ -66,43 +71,232 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     {
       label: 'Frame geometry',
       controls: [
-        { key: 'wheelBase', label: 'Wheelbase', unit: 'mm', step: 1 },
-        { key: 'chainStayLength', label: 'Chainstay length', unit: 'mm', step: 1 },
-        { key: 'bottomBracketDrop', label: 'Bottom bracket drop', unit: 'mm', step: 1 },
-        { key: 'wheelRadius', label: 'Wheel radius', unit: 'mm', step: 1 },
-        { key: 'seatTubeAngle', label: 'Seat tube angle', unit: '°', step: 0.5 },
-        { key: 'seatTubeCenterToTop', label: 'Seat tube length (c-t)', unit: 'mm', step: 1 },
-        { key: 'headTubeAngle', label: 'Head tube angle', unit: '°', step: 0.5 },
-        { key: 'headTubeLength', label: 'Head tube length', unit: 'mm', step: 1 },
-        { key: 'forkLength', label: 'Fork length', unit: 'mm', step: 1 },
-        { key: 'forkRake', label: 'Fork rake', unit: 'mm', step: 1 },
-        { key: 'topTubeCenterToCenter', label: 'Top tube (c-c)', unit: 'mm', step: 1 },
-        { key: 'seatTubeTopToTopTubeCenter', label: 'Seat tube to top tube center', unit: 'mm', step: 1 },
-        { key: 'headTubeTopToTopTubeCenter', label: 'Head tube to top tube center', unit: 'mm', step: 1 }
+        {
+          key: 'wheelBase',
+          label: 'Wheelbase',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.wheelBase.min,
+          max: GEOMETRY_LIMITS.wheelBase.max
+        },
+        {
+          key: 'chainStayLength',
+          label: 'Chainstay length',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.chainStayLength.min,
+          max: GEOMETRY_LIMITS.chainStayLength.max
+        },
+        {
+          key: 'bottomBracketDrop',
+          label: 'Bottom bracket drop',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.bottomBracketDrop.min,
+          max: GEOMETRY_LIMITS.bottomBracketDrop.max
+        },
+        {
+          key: 'wheelRadius',
+          label: 'Wheel radius',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.wheelRadius.min,
+          max: GEOMETRY_LIMITS.wheelRadius.max
+        },
+        {
+          key: 'seatTubeAngle',
+          label: 'Seat tube angle',
+          unit: '°',
+          step: 0.5,
+          min: GEOMETRY_LIMITS.seatTubeAngle.min,
+          max: GEOMETRY_LIMITS.seatTubeAngle.max
+        },
+        {
+          key: 'seatTubeCenterToTop',
+          label: 'Seat tube length (c-t)',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.seatTubeCenterToTop.min,
+          max: GEOMETRY_LIMITS.seatTubeCenterToTop.max
+        },
+        {
+          key: 'headTubeAngle',
+          label: 'Head tube angle',
+          unit: '°',
+          step: 0.5,
+          min: GEOMETRY_LIMITS.headTubeAngle.min,
+          max: GEOMETRY_LIMITS.headTubeAngle.max
+        },
+        {
+          key: 'headTubeLength',
+          label: 'Head tube length',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.headTubeLength.min,
+          max: GEOMETRY_LIMITS.headTubeLength.max
+        },
+        {
+          key: 'forkLength',
+          label: 'Fork length',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.forkLength.min,
+          max: GEOMETRY_LIMITS.forkLength.max
+        },
+        {
+          key: 'forkRake',
+          label: 'Fork rake',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.forkRake.min,
+          max: GEOMETRY_LIMITS.forkRake.max
+        },
+        {
+          key: 'topTubeCenterToCenter',
+          label: 'Top tube (c-c)',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.topTubeCenterToCenter.min,
+          max: GEOMETRY_LIMITS.topTubeCenterToCenter.max
+        },
+        {
+          key: 'seatTubeTopToTopTubeCenter',
+          label: 'Seat tube to top tube center',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.seatTubeTopToTopTubeCenter.min,
+          max: GEOMETRY_LIMITS.seatTubeTopToTopTubeCenter.max
+        },
+        {
+          key: 'headTubeTopToTopTubeCenter',
+          label: 'Head tube to top tube center',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.headTubeTopToTopTubeCenter.min,
+          max: GEOMETRY_LIMITS.headTubeTopToTopTubeCenter.max
+        }
       ]
     },
     {
       label: 'Saddle setup',
       controls: [
-        { key: 'saddleLength', label: 'Saddle length', unit: 'mm', step: 1 },
-        { key: 'saddleStack', label: 'Saddle stack', unit: 'mm', step: 1 },
-        { key: 'saddleAngle', label: 'Saddle angle', unit: '°', step: 0.5 },
-        { key: 'saddleFrontToCenter', label: 'Saddle nose to sit bones', unit: 'mm', step: 1 },
-        { key: 'seatpostSetback', label: 'Seatpost setback', unit: 'mm', step: 1 }
+        {
+          key: 'saddleLength',
+          label: 'Saddle length',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.saddleLength.min,
+          max: GEOMETRY_LIMITS.saddleLength.max
+        },
+        {
+          key: 'saddleStack',
+          label: 'Saddle stack',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.saddleStack.min,
+          max: GEOMETRY_LIMITS.saddleStack.max
+        },
+        {
+          key: 'saddleAngle',
+          label: 'Saddle angle',
+          unit: '°',
+          step: 0.5,
+          min: GEOMETRY_LIMITS.saddleAngle.min,
+          max: GEOMETRY_LIMITS.saddleAngle.max
+        },
+        {
+          key: 'saddleFrontToCenter',
+          label: 'Saddle nose to sit bones',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.saddleFrontToCenter.min,
+          max: GEOMETRY_LIMITS.saddleFrontToCenter.max
+        },
+        {
+          key: 'seatpostSetback',
+          label: 'Seatpost setback',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.seatpostSetback.min,
+          max: GEOMETRY_LIMITS.seatpostSetback.max
+        }
       ]
     },
     {
       label: 'Cockpit',
       controls: [
-        { key: 'stemLength', label: 'Stem length', unit: 'mm', step: 1 },
-        { key: 'stemAngle', label: 'Stem angle', unit: '°', step: 0.5 },
-        { key: 'stemStack', label: 'Stem stack', unit: 'mm', step: 1 },
-        { key: 'headsetBottomStack', label: 'Headset bottom stack', unit: 'mm', step: 1 },
-        { key: 'headsetTopStack', label: 'Headset top stack', unit: 'mm', step: 1 },
-        { key: 'headsetSpacersStack', label: 'Spacer stack', unit: 'mm', step: 1 },
-        { key: 'handlebarDiameter', label: 'Handlebar diameter', unit: 'mm', step: 0.1 },
-        { key: 'handlebarAndHoodsReach', label: 'Hoods reach', unit: 'mm', step: 1 },
-        { key: 'stemToHoodsAngle', label: 'Hoods angle', unit: '°', step: 0.5 }
+        {
+          key: 'stemLength',
+          label: 'Stem length',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.stemLength.min,
+          max: GEOMETRY_LIMITS.stemLength.max
+        },
+        {
+          key: 'stemAngle',
+          label: 'Stem angle',
+          unit: '°',
+          step: 0.5,
+          min: GEOMETRY_LIMITS.stemAngle.min,
+          max: GEOMETRY_LIMITS.stemAngle.max
+        },
+        {
+          key: 'stemStack',
+          label: 'Stem stack',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.stemStack.min,
+          max: GEOMETRY_LIMITS.stemStack.max
+        },
+        {
+          key: 'headsetBottomStack',
+          label: 'Headset bottom stack',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.headsetBottomStack.min,
+          max: GEOMETRY_LIMITS.headsetBottomStack.max
+        },
+        {
+          key: 'headsetTopStack',
+          label: 'Headset top stack',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.headsetTopStack.min,
+          max: GEOMETRY_LIMITS.headsetTopStack.max
+        },
+        {
+          key: 'headsetSpacersStack',
+          label: 'Spacer stack',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.headsetSpacersStack.min,
+          max: GEOMETRY_LIMITS.headsetSpacersStack.max
+        },
+        {
+          key: 'handlebarDiameter',
+          label: 'Handlebar diameter',
+          unit: 'mm',
+          step: 0.1,
+          min: GEOMETRY_LIMITS.handlebarDiameter.min,
+          max: GEOMETRY_LIMITS.handlebarDiameter.max
+        },
+        {
+          key: 'handlebarAndHoodsReach',
+          label: 'Hoods reach',
+          unit: 'mm',
+          step: 1,
+          min: GEOMETRY_LIMITS.handlebarAndHoodsReach.min,
+          max: GEOMETRY_LIMITS.handlebarAndHoodsReach.max
+        },
+        {
+          key: 'stemToHoodsAngle',
+          label: 'Hoods angle',
+          unit: '°',
+          step: 0.5,
+          min: GEOMETRY_LIMITS.stemToHoodsAngle.min,
+          max: GEOMETRY_LIMITS.stemToHoodsAngle.max
+        }
       ]
     }
   ];
@@ -156,23 +350,26 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly fb: FormBuilder,
     private readonly geometryService: BikeGeometryService
   ) {
-    const defaults = this.geometryService.getDefaultInput();
+    const defaults = this.geometryService.constrainInputs(this.geometryService.getDefaultInput());
     this.form = this.fb.group({});
     for (const group of this.inputGroups) {
       for (const control of group.controls) {
-        const defaultValue = defaults[control.key] ?? 0;
+        const defaultValue = defaults[control.key];
         this.form.addControl(control.key, this.fb.control(defaultValue));
       }
     }
 
-    this.geometry = this.geometryService.calculateGeometry(this.getFormValues());
+    this.geometry = this.geometryService.calculateGeometry(defaults);
     this.updateDrawing();
   }
 
   ngOnInit(): void {
     this.subscription.add(
       this.form.valueChanges.subscribe(() => {
-        this.geometry = this.geometryService.calculateGeometry(this.getFormValues());
+        const rawInputs = this.readRawFormValues();
+        const constrained = this.geometryService.constrainInputs(rawInputs);
+        this.patchSanitizedInputs(constrained);
+        this.geometry = this.geometryService.calculateGeometry(constrained);
         this.updateDrawing();
       })
     );
@@ -426,7 +623,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       .center(projectX(hoods.x), projectY(hoods.y));
   }
 
-  private getFormValues(): Partial<BikeGeometry> {
+  private readRawFormValues(): Partial<BikeGeometry> {
     const numericValues: Partial<BikeGeometry> = {};
     for (const group of this.inputGroups) {
       for (const control of group.controls) {
@@ -443,6 +640,27 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     }
     return numericValues;
+  }
+
+  private patchSanitizedInputs(values: Record<EditableGeometryKey, number>): void {
+    const updates: Partial<Record<EditableGeometryKey, number>> = {};
+    let shouldPatch = false;
+    for (const key of Object.keys(values) as EditableGeometryKey[]) {
+      const control = this.form.get(key);
+      if (!control) {
+        continue;
+      }
+      const currentValue = typeof control.value === 'number' ? control.value : Number(control.value);
+      const nextValue = values[key];
+      if (!Number.isFinite(currentValue) || Math.abs(currentValue - nextValue) > 1e-6) {
+        updates[key] = nextValue;
+        shouldPatch = true;
+      }
+    }
+
+    if (shouldPatch) {
+      this.form.patchValue(updates, { emitEvent: false });
+    }
   }
 }
 

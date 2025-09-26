@@ -58,6 +58,73 @@ export interface BikeGeometry {
   hoodsRestTopY?: number;
 }
 
+export const EDITABLE_GEOMETRY_KEYS = [
+  'wheelBase',
+  'chainStayLength',
+  'bottomBracketDrop',
+  'wheelRadius',
+  'seatTubeAngle',
+  'seatTubeCenterToTop',
+  'headTubeAngle',
+  'headTubeLength',
+  'forkLength',
+  'forkRake',
+  'topTubeCenterToCenter',
+  'seatTubeTopToTopTubeCenter',
+  'headTubeTopToTopTubeCenter',
+  'saddleLength',
+  'saddleStack',
+  'saddleAngle',
+  'saddleFrontToCenter',
+  'seatpostSetback',
+  'stemLength',
+  'stemAngle',
+  'stemStack',
+  'headsetBottomStack',
+  'headsetTopStack',
+  'headsetSpacersStack',
+  'handlebarDiameter',
+  'handlebarAndHoodsReach',
+  'stemToHoodsAngle'
+] as const;
+
+export type EditableGeometryKey = (typeof EDITABLE_GEOMETRY_KEYS)[number];
+
+export type GeometryInputLimit = {
+  min: number;
+  max: number;
+};
+
+export const GEOMETRY_LIMITS: Record<EditableGeometryKey, GeometryInputLimit> = {
+  wheelBase: { min: 850, max: 1300 },
+  chainStayLength: { min: 380, max: 460 },
+  bottomBracketDrop: { min: 40, max: 90 },
+  wheelRadius: { min: 300, max: 380 },
+  seatTubeAngle: { min: 70, max: 78 },
+  seatTubeCenterToTop: { min: 450, max: 620 },
+  headTubeAngle: { min: 70, max: 75 },
+  headTubeLength: { min: 90, max: 200 },
+  forkLength: { min: 330, max: 420 },
+  forkRake: { min: 35, max: 55 },
+  topTubeCenterToCenter: { min: 480, max: 660 },
+  seatTubeTopToTopTubeCenter: { min: 30, max: 120 },
+  headTubeTopToTopTubeCenter: { min: 20, max: 90 },
+  saddleLength: { min: 240, max: 310 },
+  saddleStack: { min: 30, max: 60 },
+  saddleAngle: { min: -10, max: 10 },
+  saddleFrontToCenter: { min: 120, max: 190 },
+  seatpostSetback: { min: 0, max: 45 },
+  stemLength: { min: 70, max: 140 },
+  stemAngle: { min: -17, max: 17 },
+  stemStack: { min: 30, max: 60 },
+  headsetBottomStack: { min: 0, max: 30 },
+  headsetTopStack: { min: 0, max: 30 },
+  headsetSpacersStack: { min: 0, max: 60 },
+  handlebarDiameter: { min: 25, max: 36 },
+  handlebarAndHoodsReach: { min: 60, max: 160 },
+  stemToHoodsAngle: { min: -15, max: 15 }
+};
+
 @Injectable({ providedIn: 'root' })
 export class BikeGeometryService {
   private readonly defaultBike: BikeGeometry = {
@@ -92,29 +159,28 @@ export class BikeGeometryService {
     name: 'Unnamed'
   };
 
+  constrainInputs(partial: Partial<BikeGeometry>): Record<EditableGeometryKey, number> {
+    const constrained: Record<EditableGeometryKey, number> = {} as Record<EditableGeometryKey, number>;
+    for (const key of EDITABLE_GEOMETRY_KEYS) {
+      const fallback = (this.defaultBike[key] as number | undefined) ?? 0;
+      const numericValue = this.toNumeric(partial[key], fallback);
+      constrained[key] = this.clampInputValue(key, numericValue);
+    }
+    return constrained;
+  }
+
   getDefaultInput(): BikeGeometry {
     return { ...this.defaultBike };
   }
 
   calculateGeometry(partial: Partial<BikeGeometry>): BikeGeometry {
-    const base: BikeGeometry = { ...this.defaultBike };
-    for (const [key, value] of Object.entries(partial)) {
-      if (value === undefined || value === null) {
-        continue;
-      }
+    const constrainedInputs = this.constrainInputs(partial);
+    const bike: BikeGeometry = { ...this.defaultBike, ...constrainedInputs };
 
-      if (key === 'name' && typeof value === 'string') {
-        base.name = value;
-        continue;
-      }
-
-      const numericValue = typeof value === 'number' ? value : Number(value);
-      if (!Number.isNaN(numericValue)) {
-        (base as Record<string, number | string | undefined>)[key] = numericValue;
-      }
+    if (partial.name && typeof partial.name === 'string') {
+      bike.name = partial.name;
     }
 
-    const bike: BikeGeometry = { ...base };
     this.deriveBikeGeometry(bike);
     return bike;
   }
@@ -137,6 +203,51 @@ export class BikeGeometryService {
     if (!bike.name) {
       bike.name = 'Unnamed';
     }
+  }
+
+  private clampInputValue(key: EditableGeometryKey, value: number): number {
+    const bounds = GEOMETRY_LIMITS[key];
+    return this.clamp(value, bounds.min, bounds.max);
+  }
+
+  private toNumeric(value: unknown, fallback: number): number {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+    if (typeof value === 'string' && value.trim() !== '') {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+    return fallback;
+  }
+
+  private clamp(value: number, min: number, max: number): number {
+    if (!Number.isFinite(value)) {
+      return min;
+    }
+    if (value < min) {
+      return min;
+    }
+    if (value > max) {
+      return max;
+    }
+    return value;
+  }
+
+  private safeSqrt(value: number): number {
+    if (!Number.isFinite(value)) {
+      return 0;
+    }
+    return Math.sqrt(Math.max(0, value));
+  }
+
+  private hypot(x: number, y: number): number {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      return 0;
+    }
+    return Math.sqrt(x * x + y * y);
   }
 
   private ensureCockpitGeometry(bike: BikeGeometry): void {
@@ -411,8 +522,8 @@ export class BikeGeometryService {
         } else {
           const drop = bike.bottomBracketDrop ?? 0;
           const bbToFrontHub = bike.bottomBracketToFrontHub;
-          bike.wheelBase = (bike.bottomBracketX ?? 0) - (bike.backHubX ?? 0) +
-            Math.sqrt((bbToFrontHub ?? 0) * (bbToFrontHub ?? 0) - drop * drop);
+          const frontHorizontal = this.safeSqrt((bbToFrontHub ?? 0) * (bbToFrontHub ?? 0) - drop * drop);
+          bike.wheelBase = (bike.bottomBracketX ?? 0) - (bike.backHubX ?? 0) + frontHorizontal;
         }
       }
       bike.frontHubX = (bike.backHubX ?? 0) + (bike.wheelBase ?? 0);
@@ -466,104 +577,55 @@ export class BikeGeometryService {
       } else {
         const saddleHorizontalFromBottomBracket = (bike.bottomBracketX ?? 0) - saddleFrontX;
         const saddleHypotenuse = bike.saddleTopToBottomBracket ?? 0;
-        bike.saddleTopY = (bike.bottomBracketY ?? 0) + Math.sqrt(
+        const verticalComponent = this.safeSqrt(
           saddleHypotenuse * saddleHypotenuse -
           saddleHorizontalFromBottomBracket * saddleHorizontalFromBottomBracket
         );
+        bike.saddleTopY = (bike.bottomBracketY ?? 0) + verticalComponent;
       }
     }
 
     const saddleReach = (bike.bottomBracketX ?? 0) - saddleFrontX;
     const saddleRise = (bike.saddleTopY ?? 0) - (bike.bottomBracketY ?? 0);
-    bike.saddleTopToBottomBracket = Math.sqrt(saddleReach * saddleReach + saddleRise * saddleRise);
+    bike.saddleTopToBottomBracket = this.hypot(saddleReach, saddleRise);
   }
 
   private ensureSeatTubeGeometry(bike: BikeGeometry): void {
-    if (bike.seatTubeTopCenterX === undefined) {
-      bike.seatTubeAngle = bike.seatTubeAngle ?? 74;
-      bike.seatTubeCenterToTop = bike.seatTubeCenterToTop ?? 520;
-      const seatTubeCos = this.cosDeg(bike.seatTubeAngle);
-      bike.seatTubeTopCenterX = (bike.bottomBracketX ?? 0) - (bike.seatTubeCenterToTop ?? 0) * seatTubeCos;
-    }
+    const seatTubeAngle = bike.seatTubeAngle ?? (this.defaultBike.seatTubeAngle ?? 74);
+    const seatTubeLength = bike.seatTubeCenterToTop ?? (this.defaultBike.seatTubeCenterToTop ?? 520);
+    const seatTubeCos = this.cosDeg(seatTubeAngle);
+    const seatTubeSin = this.sinDeg(seatTubeAngle);
+    const bottomBracketX = bike.bottomBracketX ?? 0;
+    const bottomBracketY = bike.bottomBracketY ?? 0;
 
-    if (bike.seatTubeTopCenterY === undefined) {
-      if (bike.seatTubeAngle !== undefined) {
-        const seatTubeHorizontal = (bike.bottomBracketX ?? 0) - (bike.seatTubeTopCenterX ?? 0);
-        const seatTubeSlope = this.tanDeg(bike.seatTubeAngle);
-        const seatTubeRise = seatTubeSlope * seatTubeHorizontal;
-        bike.seatTubeTopCenterY = seatTubeRise + (bike.bottomBracketY ?? 0);
-      } else if (bike.seatTubeCenterToTop !== undefined) {
-        const seatTubeHorizontalDistance = (bike.bottomBracketX ?? 0) - (bike.seatTubeTopCenterX ?? 0);
-        const seatTubeHypotenuse = bike.seatTubeCenterToTop;
-        const seatTubeVertical = Math.sqrt(
-          seatTubeHypotenuse * seatTubeHypotenuse -
-          seatTubeHorizontalDistance * seatTubeHorizontalDistance
-        );
-        bike.seatTubeTopCenterY = seatTubeVertical + (bike.bottomBracketY ?? 0);
-      }
-    }
-
-    const seatTubeRun = (bike.bottomBracketX ?? 0) - (bike.seatTubeTopCenterX ?? 0);
-    const seatTubeRiseFromBottomBracket = (bike.seatTubeTopCenterY ?? 0) - (bike.bottomBracketY ?? 0);
-    bike.seatTubeAngle = this.atan2Deg(seatTubeRiseFromBottomBracket, seatTubeRun);
-
-    if (bike.seatTubeCenterToTop === undefined) {
-      bike.seatTubeCenterToTop = Math.sqrt(
-        seatTubeRiseFromBottomBracket * seatTubeRiseFromBottomBracket + seatTubeRun * seatTubeRun
-      );
-    }
+    bike.seatTubeAngle = seatTubeAngle;
+    bike.seatTubeCenterToTop = seatTubeLength;
+    bike.seatTubeTopCenterX = bottomBracketX - seatTubeLength * seatTubeCos;
+    bike.seatTubeTopCenterY = bottomBracketY + seatTubeLength * seatTubeSin;
   }
 
   private ensureWheelAndBottomBracketGeometry(bike: BikeGeometry): void {
-    if (bike.backHubX === undefined) {
-      bike.offsetX = bike.offsetX ?? 0;
-      bike.wheelRadius = bike.wheelRadius ?? 340;
-      bike.backHubX = (bike.offsetX ?? 0) + (bike.wheelRadius ?? 0);
-    }
+    const wheelRadius = bike.wheelRadius ?? (this.defaultBike.wheelRadius ?? 0);
+    const offsetX = bike.offsetX ?? 0;
+    const offsetY = bike.offsetY ?? 4;
 
-    if (bike.offsetX === undefined) {
-      if (bike.wheelRadius === undefined) {
-        bike.wheelRadius = bike.backHubX;
-      }
-      bike.offsetX = (bike.backHubX ?? 0) - (bike.wheelRadius ?? 0);
-    }
+    bike.offsetX = offsetX;
+    bike.offsetY = offsetY;
+    bike.wheelRadius = wheelRadius;
+    bike.backHubX = offsetX + wheelRadius;
+    bike.hubY = offsetY + wheelRadius;
 
-    bike.wheelRadius = (bike.backHubX ?? 0) - (bike.offsetX ?? 0);
+    const bottomBracketDrop = bike.bottomBracketDrop ?? (this.defaultBike.bottomBracketDrop ?? 0);
+    bike.bottomBracketDrop = bottomBracketDrop;
+    bike.bottomBracketY = (bike.hubY ?? 0) - bottomBracketDrop;
+    bike.bottomBracketHeight = (bike.hubY ?? 0) - bottomBracketDrop - offsetY;
 
-    if (bike.hubY === undefined) {
-      bike.offsetY = bike.offsetY ?? 4;
-      bike.hubY = (bike.offsetX ?? 0) + (bike.wheelRadius ?? 0);
-    }
-
-    bike.offsetY = bike.offsetY ?? ((bike.hubY ?? 0) - (bike.wheelRadius ?? 0));
-
-    if (bike.bottomBracketY === undefined) {
-      if (bike.bottomBracketDrop === undefined) {
-        if (bike.bottomBracketHeight === undefined) {
-          bike.bottomBracketDrop = 70;
-        } else {
-          bike.bottomBracketDrop = (bike.hubY ?? 0) - (bike.bottomBracketHeight ?? 0) - (bike.offsetY ?? 0);
-        }
-      }
-      bike.bottomBracketY = (bike.hubY ?? 0) - (bike.bottomBracketDrop ?? 0);
-    }
-
-    bike.bottomBracketDrop = (bike.hubY ?? 0) - (bike.bottomBracketY ?? 0);
-    bike.bottomBracketHeight = (bike.hubY ?? 0) - (bike.bottomBracketDrop ?? 0) - (bike.offsetY ?? 0);
-
-    if (bike.bottomBracketX === undefined) {
-      bike.chainStayLength = bike.chainStayLength ?? 410;
-      const chainStayLength = bike.chainStayLength ?? 0;
-      const drop = bike.bottomBracketDrop ?? 0;
-      bike.bottomBracketX = (bike.backHubX ?? 0) + Math.sqrt(
-        chainStayLength * chainStayLength - drop * drop
-      );
-    }
-
-    const horizontalDistance = (bike.bottomBracketX ?? 0) - (bike.backHubX ?? 0);
-    bike.chainStayLength = Math.sqrt(
-      horizontalDistance * horizontalDistance + (bike.bottomBracketDrop ?? 0) * (bike.bottomBracketDrop ?? 0)
+    const chainStayLength = bike.chainStayLength ?? (this.defaultBike.chainStayLength ?? 0);
+    const horizontalDistance = this.safeSqrt(
+      chainStayLength * chainStayLength - bottomBracketDrop * bottomBracketDrop
     );
+    bike.bottomBracketX = (bike.backHubX ?? 0) + horizontalDistance;
+    bike.chainStayLength = this.hypot(horizontalDistance, bottomBracketDrop);
   }
 
   private normalizeSteererAssembly(bike: BikeGeometry, totalSteererLength: number): void {
@@ -624,11 +686,17 @@ export class BikeGeometryService {
   }
 
   private tanDeg(angle: number): number {
-    return Math.tan(this.toRadians(angle));
+    const radians = this.toRadians(angle);
+    const tangent = Math.tan(radians);
+    if (!Number.isFinite(tangent)) {
+      return Math.sign(Math.sin(radians)) * 1_000_000;
+    }
+    return this.clamp(tangent, -1_000_000, 1_000_000);
   }
 
   private asinDeg(value: number): number {
-    return this.toDegrees(Math.asin(value));
+    const clamped = this.clamp(value, -1, 1);
+    return this.toDegrees(Math.asin(clamped));
   }
 
   private atan2Deg(y: number, x: number): number {
